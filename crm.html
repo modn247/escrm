@@ -583,9 +583,9 @@ const DPS_TV=[
   // 위성 (요금할인형 30%)
   '30% 베이직','30% ALL','30% 포인트','30% 초이스',
   // IPTV (사은품형)
-  'IPTV 베이직','IPTV 플러스',
+  'IPTV 베이직','IPTV 플러스','IPTV 초이스',
   // IPTV (요금할인형 30%)
-  '30% IPTV 베이직','30% IPTV 플러스',
+  '30% IPTV 베이직','30% IPTV 플러스','30% IPTV 초이스',
   // 2nd TV
   '위성 2nd 베이직','위성 2nd ALL','IPTV 2nd 베이직','IPTV 2nd 플러스'
 ];
@@ -593,8 +593,21 @@ const DPS_TV=[
 const TV_ADD=[
   '위성 2nd 베이직','위성 2nd ALL','IPTV 2nd 베이직','IPTV 2nd 플러스',
   '베이직','ALL','포인트','초이스',
-  'IPTV 베이직','IPTV 플러스'
+  'IPTV 베이직','IPTV 플러스','IPTV 초이스'
 ];
+const ADDON_PACKS=['영화','성인','가족'];
+// 부가팩은 'IPTV 초이스' 상품에만 선택적으로 붙음 (위성 초이스 제외)
+function isChoiceProd(p){return !!p && String(p).indexOf('IPTV')>=0 && String(p).indexOf('초이스')>=0;}
+function toggleAddonPack(pfx){
+  var tp=document.getElementById(pfx+'-tp'), w=document.getElementById(pfx+'-packwrap'), sel=document.getElementById(pfx+'-pack');
+  if(!tp||!w) return;
+  if(isChoiceProd(tp.value)) w.classList.remove('hidden');
+  else { w.classList.add('hidden'); if(sel) sel.value=''; }
+}
+function packVal(pfx){
+  var tp=document.getElementById(pfx+'-tp'), sel=document.getElementById(pfx+'-pack');
+  return (tp&&sel&&isChoiceProd(tp.value))?sel.value:'';
+}
 const CONTRACT=['무약정','1년','2년','3년','5년'];
 function so(arr,blank){return'<option value="">'+(blank||'선택')+'</option>'+arr.map(o=>'<option>'+o+'</option>').join('');}
 
@@ -859,7 +872,7 @@ function tvHtml(pfx,opts,label,ti){
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div class="flex flex-col gap-1">
           <label class="font-label-caps text-label-caps text-on-surface-variant uppercase">TV 상품 <span class="text-secondary">*</span></label>
-          <select id="${pfx}-tp" tabindex="${ti}" class="w-full border border-border-subtle rounded text-body-md text-on-surface px-3 py-2 focus:border-primary outline-none bg-surface-container-lowest">${so(opts)}</select>
+          <select id="${pfx}-tp" tabindex="${ti}" onchange="toggleAddonPack('${pfx}')" class="w-full border border-border-subtle rounded text-body-md text-on-surface px-3 py-2 focus:border-primary outline-none bg-surface-container-lowest">${so(opts)}</select>
         </div>
         <div class="flex flex-col gap-1">
           <label class="font-label-caps text-label-caps text-on-surface-variant uppercase">약정 <span class="text-secondary">*</span></label>
@@ -869,6 +882,10 @@ function tvHtml(pfx,opts,label,ti){
           <label class="font-label-caps text-label-caps text-on-surface-variant uppercase">접수번호</label>
           <input type="text" id="${pfx}-receiptno" placeholder="TV 접수번호" tabindex="${ti+2}" class="w-full border border-border-subtle rounded text-body-md text-on-surface px-3 py-2 focus:border-primary outline-none">
         </div>
+      </div>
+      <div id="${pfx}-packwrap" class="hidden mt-4 flex flex-col gap-1 md:w-1/3">
+        <label class="font-label-caps text-label-caps text-on-surface-variant uppercase">부가팩 (IPTV 초이스 전용·선택)</label>
+        <select id="${pfx}-pack" class="w-full border border-border-subtle rounded text-body-md text-on-surface px-3 py-2 focus:border-primary outline-none bg-surface-container-lowest">${so(ADDON_PACKS,'없음')}</select>
       </div>
       ${discountBlockHtml(pfx,ti,'text-tv-accent')}
     </div>`;
@@ -1090,9 +1107,10 @@ function parseInput(){
     var is30 = r.indexOf('30%')>=0 || r.indexOf('할인')>=0 || (r.indexOf('경품대체')>=0);
 
     if(isIptv){
-      // IPTV 하위상품: 베이직/플러스만 존재
+      // IPTV 하위상품: 베이직/플러스/초이스
       var iptvSub=null;
-      if(r.indexOf('베이직')>=0) iptvSub='IPTV 베이직';
+      if(r.indexOf('초이스')>=0) iptvSub='IPTV 초이스';
+      else if(r.indexOf('베이직')>=0) iptvSub='IPTV 베이직';
       else if(r.indexOf('플러스')>=0) iptvSub='IPTV 플러스';
       if(iptvSub) return is30 ? ('30% '+iptvSub) : iptvSub;
       return null;
@@ -1718,7 +1736,7 @@ function parseInput(){
 function setSelectVal(sel,val){
   if(!sel||!val)return false;
   for(var i=0;i<sel.options.length;i++){
-    if(sel.options[i].value===val||sel.options[i].text===val){sel.selectedIndex=i;return true;}
+    if(sel.options[i].value===val||sel.options[i].text===val){sel.selectedIndex=i; if(sel.id&&/-tp$/.test(sel.id)) toggleAddonPack(sel.id.replace(/-tp$/,'')); return true;}
   }
   return false;
 }
@@ -1833,7 +1851,7 @@ function dbToLine(row){
     id: row.id, recordId: row.record_id, lineNo: row.line_no,
     label: row.label, kind: row.kind, prod: row.prod,
     contractPeriod: row.contract_period, wifi: row.wifi,
-    receiptNo: row.receipt_no, contractNo: row.contract_no,
+    receiptNo: row.receipt_no, contractNo: row.contract_no, addonPack: row.addon_pack||'',
     status: row.status, openDate: row.open_date,
     installCoupon: { checked: row.install_coupon_checked, amt: row.install_coupon_amt },
     rateCoupon: { checked: row.rate_coupon_checked, amt: row.rate_coupon_amt, months: row.rate_coupon_months }
@@ -1849,6 +1867,7 @@ function lineToDb(line){
   if('prod' in line) out.prod = line.prod;
   if('contractPeriod' in line) out.contract_period = line.contractPeriod;
   if('wifi' in line) out.wifi = line.wifi;
+  if('addonPack' in line) out.addon_pack = line.addonPack || null;
   if('receiptNo' in line) out.receipt_no = line.receiptNo;
   if('contractNo' in line) out.contract_no = line.contractNo;
   if('status' in line) out.status = line.status;
@@ -2107,6 +2126,7 @@ async function prefillFormFromRecord(recordId){
       dpsTvCount[blkId]=1;
       setSelectVal(document.getElementById('b'+blkId+'_tv1-tp'), tvLines[0].prod);
       setSelectVal(document.getElementById('b'+blkId+'_tv1-tc'), tvLines[0].contractPeriod);
+      setSelectVal(document.getElementById('b'+blkId+'_tv1-pack'), tvLines[0].addonPack);
       document.getElementById('b'+blkId+'_tv1-receiptno').value=tvLines[0].receiptNo||'';
       fillCouponFields('b'+blkId+'_tv1', tvLines[0].installCoupon, 'install');
       fillCouponFields('b'+blkId+'_tv1', tvLines[0].rateCoupon, 'rate');
@@ -2116,6 +2136,7 @@ async function prefillFormFromRecord(recordId){
         var tpfx='b'+blkId+'_tv'+n;
         setSelectVal(document.getElementById(tpfx+'-tp'), tvLines[ti].prod);
         setSelectVal(document.getElementById(tpfx+'-tc'), tvLines[ti].contractPeriod);
+        setSelectVal(document.getElementById(tpfx+'-pack'), tvLines[ti].addonPack);
         document.getElementById(tpfx+'-receiptno').value=tvLines[ti].receiptNo||'';
         fillCouponFields(tpfx, tvLines[ti].installCoupon, 'install');
         fillCouponFields(tpfx, tvLines[ti].rateCoupon, 'rate');
@@ -2164,6 +2185,7 @@ async function prefillFormFromRecord(recordId){
       var pfx='b'+blkId+'_tv1';
       setSelectVal(document.getElementById(pfx+'-tp'), tvLine.prod);
       setSelectVal(document.getElementById(pfx+'-tc'), tvLine.contractPeriod);
+      setSelectVal(document.getElementById(pfx+'-pack'), tvLine.addonPack);
       document.getElementById(pfx+'-receiptno').value=tvLine.receiptNo||'';
       fillCouponFields(pfx, tvLine.installCoupon, 'install');
       fillCouponFields(pfx, tvLine.rateCoupon, 'rate');
@@ -2253,7 +2275,7 @@ async function submitForm(){
         var tv=document.getElementById(tvPfx+'-tp');if(tv&&tv.value)parts.push(tv.value);
         var trn=document.getElementById(tvPfx+'-receiptno');
         var tc=document.getElementById(tvPfx+'-tc');
-        lineDetails.push(Object.assign({label:'TV'+ti,kind:'tv',prod:tv?tv.value:'',contractPeriod:tc?tc.value:'',receiptNo:trn?trn.value.trim():''},collectCoupon(tvPfx)));
+        lineDetails.push(Object.assign({label:'TV'+ti,kind:'tv',prod:tv?tv.value:'',addonPack:packVal(tvPfx),contractPeriod:tc?tc.value:'',receiptNo:trn?trn.value.trim():''},collectCoupon(tvPfx)));
       }
       var inetPfx='b'+id+'_inet';
       var inet=document.getElementById(inetPfx+'-ip');if(inet&&inet.value)parts.push(inet.value);
@@ -2266,7 +2288,7 @@ async function submitForm(){
       var tv1=document.getElementById(tvPfx1+'-tp');if(tv1&&tv1.value)parts.push(tv1.value);
       var t1rn=document.getElementById(tvPfx1+'-receiptno');
       var t1c=document.getElementById(tvPfx1+'-tc');
-      lineDetails.push(Object.assign({label:'TV',kind:'tv',prod:tv1?tv1.value:'',contractPeriod:t1c?t1c.value:'',receiptNo:t1rn?t1rn.value.trim():''},collectCoupon(tvPfx1)));
+      lineDetails.push(Object.assign({label:'TV',kind:'tv',prod:tv1?tv1.value:'',addonPack:packVal(tvPfx1),contractPeriod:t1c?t1c.value:'',receiptNo:t1rn?t1rn.value.trim():''},collectCoupon(tvPfx1)));
     }
   });
   if(parts.length===0){alert('상품을 최소 1개 이상 선택해주세요.');return;}
@@ -2322,7 +2344,7 @@ async function submitForm(){
       var ld = lineDetails[li];
       var contentUpdate = lineToDb({
         label: ld.label, kind: ld.kind, prod: ld.prod,
-        contractPeriod: ld.contractPeriod, wifi: ld.wifi,
+        contractPeriod: ld.contractPeriod, wifi: ld.wifi, addonPack: ld.addonPack||'',
         installCoupon: ld.installCoupon, rateCoupon: ld.rateCoupon
       });
       if(li < exLines.length){
@@ -2331,7 +2353,7 @@ async function submitForm(){
         var freshLine = lineToDb({
           recordId: targetId, lineNo: li+1,
           label: ld.label, kind: ld.kind, prod: ld.prod,
-          contractPeriod: ld.contractPeriod, wifi: ld.wifi,
+          contractPeriod: ld.contractPeriod, wifi: ld.wifi, addonPack: ld.addonPack||'',
           receiptNo: ld.receiptNo, contractNo: '',
           status: '익월접수예정', openDate: '',
           installCoupon: ld.installCoupon, rateCoupon: ld.rateCoupon
@@ -2367,7 +2389,7 @@ async function submitForm(){
     var dbLine = lineToDb({
       recordId: insertedRecord.id, lineNo: idx+1,
       label: ld.label, kind: ld.kind, prod: ld.prod,
-      contractPeriod: ld.contractPeriod, wifi: ld.wifi,
+      contractPeriod: ld.contractPeriod, wifi: ld.wifi, addonPack: ld.addonPack||'',
       receiptNo: ld.receiptNo, contractNo: '',
       status: '익월접수예정', openDate: '',
       installCoupon: ld.installCoupon, rateCoupon: ld.rateCoupon
@@ -2425,7 +2447,7 @@ async function sendTelegramNotification(recordId, headerRec, lines){
     var couponParts=[];
     if(ld.installCoupon&&ld.installCoupon.checked) couponParts.push('설치비감액'+(ld.installCoupon.amt?(' '+Number(ld.installCoupon.amt).toLocaleString()+'원'):''));
     if(ld.rateCoupon&&ld.rateCoupon.checked) couponParts.push('요금할인'+(ld.rateCoupon.amt?(' '+Number(ld.rateCoupon.amt).toLocaleString()+'원'):'')+(ld.rateCoupon.months?('/'+ld.rateCoupon.months+'개월'):''));
-    msgLines.push('· ' + (ld.label||'') + ' : ' + (ld.prod||'') + ' / 약정 ' + (ld.contractPeriod||'—') + (ld.wifi?(' / 와이파이 '+ld.wifi):'') + (couponParts.length>0?(' / '+couponParts.join(', ')):''));
+    msgLines.push('· ' + (ld.label||'') + ' : ' + (ld.prod||'') + (ld.addonPack?(' (부가팩 '+ld.addonPack+')'):'') + ' / 약정 ' + (ld.contractPeriod||'—') + (ld.wifi?(' / 와이파이 '+ld.wifi):'') + (couponParts.length>0?(' / '+couponParts.join(', ')):''));
   });
   if(headerRec.priceBefore) msgLines.push('할인 전 총 요금 : ' + Number(headerRec.priceBefore).toLocaleString() + '원');
   if(headerRec.priceAfter) msgLines.push('할인 후 총 요금 : ' + Number(headerRec.priceAfter).toLocaleString() + '원');
@@ -2522,8 +2544,8 @@ function singleRowHtml(r,i){
         <input type="date" value="${r.openDate||''}" onchange="updateOpenDate('${r.lineId}',this.value)"
           class="border border-border-subtle rounded px-1 py-1 text-[12px] focus:border-primary focus:ring-1 focus:ring-primary outline-none w-32">
       </td>
-      <td class="px-3 py-3 text-[12px] max-w-[160px] truncate cursor-pointer" title="${(r.label||'')+' '+(r.prod||'')}" onclick="openModal(${i})">
-        <span class="text-[10px] font-bold ${r.kind==='tv'?'text-tv-accent':'text-internet-accent'} mr-1">${r.label||''}</span>${r.prod||'—'}
+      <td class="px-3 py-3 text-[12px] max-w-[160px] truncate cursor-pointer" title="${(r.label||'')+' '+(r.prod||'')+(r.addonPack?' 부가팩 '+r.addonPack:'')}" onclick="openModal(${i})">
+        <span class="text-[10px] font-bold ${r.kind==='tv'?'text-tv-accent':'text-internet-accent'} mr-1">${r.label||''}</span>${r.prod||'—'}${r.addonPack?'<span class="ml-1 px-1.5 py-0.5 rounded bg-tv-accent/10 text-tv-accent text-[10px] font-bold">부가팩 '+r.addonPack+'</span>':''}
       </td>
       <td class="px-3 py-3 text-center cursor-pointer" onclick="openModal(${i})">
         <span class="px-2 py-1 rounded-full text-[10px] font-bold tracking-wide ${BADGE_MAP[r.status]||'bg-surface-variant text-on-surface'}">${r.status}</span>
@@ -2563,7 +2585,7 @@ function summaryRowHtml(lines, recId, expanded, firstIdx){
       <td class="px-3 py-3 text-on-surface-variant text-[12px] whitespace-nowrap">${wishdateHtml(r.wishdate)}</td>
       <td class="px-3 py-3 text-[12px] text-on-surface-variant">—</td>
       <td class="px-3 py-3 text-[12px] max-w-[160px] truncate cursor-pointer" title="${r.product||''}" onclick="openDetail(${firstIdx})">
-        <span class="text-[10px] font-bold text-on-surface-variant mr-1">${lines.length}개 상품</span>${r.product||'—'}
+        <span class="text-[10px] font-bold text-on-surface-variant mr-1">${lines.length}개 상품</span>${r.product||'—'}${(function(){var pk=lines.filter(function(l){return l.addonPack;}).map(function(l){return l.addonPack;});return pk.length?'<span class="ml-1 px-1.5 py-0.5 rounded bg-tv-accent/10 text-tv-accent text-[10px] font-bold">부가팩 '+pk.join('/')+'</span>':'';})()}
       </td>
       <td class="px-3 py-3 text-center cursor-pointer" onclick="openDetail(${firstIdx})">${statusHtml}</td>
       <td class="px-3 py-3">
@@ -2752,7 +2774,7 @@ async function openDetail(idx){
     var couponText=couponParts.length>0?couponParts.join(' · '):'쿠폰 없음';
     return `<div class="border border-border-subtle rounded-lg p-3 bg-surface-container-lowest">
       <div class="flex items-center justify-between mb-1">
-        <span class="text-body-sm font-semibold text-on-surface">${ld.label} — ${ld.prod||'(미입력)'}</span>
+        <span class="text-body-sm font-semibold text-on-surface">${ld.label} — ${ld.prod||'(미입력)'}${ld.addonPack?(' + 부가팩 '+ld.addonPack):''}</span>
         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${BADGE_MAP[ld.status]||'bg-surface-variant text-on-surface'}">${ld.status}</span>
       </div>
       <div class="text-[11px] text-on-surface-variant">약정 ${ld.contractPeriod||'—'}${ld.wifi?(' · 와이파이 '+ld.wifi):''} · 접수번호 ${ld.receiptNo||'미기입'} · 개통일 ${ld.openDate||'—'}</div>
@@ -2807,6 +2829,7 @@ async function openDetail(idx){
     <div class="font-label-caps text-label-caps text-tv-accent uppercase mb-2 border-t-2 border-primary/20 pt-3">이 회선 정보 — ${r.label||''} (직접 수정 가능)</div>
     <div class="grid grid-cols-3 gap-3 bg-primary/5 p-4 rounded-lg border border-primary/30 mb-4">
       <div class="flex flex-col gap-1"><label class="text-[11px] font-semibold text-on-surface-variant uppercase">상품명</label><input type="text" id="line-prod" value="${(r.prod||'').replace(/"/g,'&quot;')}" class="w-full border border-border-subtle rounded px-2 py-1.5 text-body-sm outline-none focus:border-primary bg-surface-container-lowest"></div>
+      <div class="flex flex-col gap-1"><label class="text-[11px] font-semibold text-on-surface-variant uppercase">부가팩(IPTV 초이스)</label><select id="line-addonpack" class="w-full border border-border-subtle rounded px-2 py-1.5 text-body-sm outline-none focus:border-primary bg-surface-container-lowest">${['','영화','성인','가족'].map(function(v){return '<option value="'+v+'"'+((r.addonPack||'')===v?' selected':'')+'>'+(v||'없음')+'</option>';}).join('')}</select></div>
       <div class="flex flex-col gap-1"><label class="text-[11px] font-semibold text-on-surface-variant uppercase">약정</label><input type="text" id="line-contractperiod" value="${(r.contractPeriod||'').replace(/"/g,'&quot;')}" class="w-full border border-border-subtle rounded px-2 py-1.5 text-body-sm outline-none focus:border-primary bg-surface-container-lowest"></div>
       <div class="flex flex-col gap-1"><label class="text-[11px] font-semibold text-on-surface-variant uppercase">와이파이</label><input type="text" id="line-wifi" value="${(r.wifi||'').replace(/"/g,'&quot;')}" class="w-full border border-border-subtle rounded px-2 py-1.5 text-body-sm outline-none focus:border-primary bg-surface-container-lowest"></div>
       <div class="flex flex-col gap-1"><label class="text-[11px] font-semibold text-on-surface-variant uppercase">접수번호</label><input type="text" id="line-receiptno" value="${(r.receiptNo||'').replace(/"/g,'&quot;')}" class="w-full border border-border-subtle rounded px-2 py-1.5 text-body-sm outline-none focus:border-primary bg-surface-container-lowest"></div>
@@ -3034,7 +3057,7 @@ function copyForKakao(recordId){
     var couponParts=[];
     if(ld.installCoupon&&ld.installCoupon.checked) couponParts.push('설치비감액'+(ld.installCoupon.amt?(' '+Number(ld.installCoupon.amt).toLocaleString()+'원'):''));
     if(ld.rateCoupon&&ld.rateCoupon.checked) couponParts.push('요금할인'+(ld.rateCoupon.amt?(' '+Number(ld.rateCoupon.amt).toLocaleString()+'원'):'')+(ld.rateCoupon.months?('/'+ld.rateCoupon.months+'개월'):''));
-    lines.push((ld.label||'')+' : '+(ld.prod||'')+' / 약정 '+(ld.contractPeriod||'—')+(ld.wifi?(' / 와이파이 '+ld.wifi):'')+' / 접수번호 '+(ld.receiptNo||'미기입')+' / 상태 '+(ld.status||'')+(couponParts.length>0?(' / '+couponParts.join(', ')):''));
+    lines.push((ld.label||'')+' : '+(ld.prod||'')+(ld.addonPack?(' (부가팩 '+ld.addonPack+')'):'')+' / 약정 '+(ld.contractPeriod||'—')+(ld.wifi?(' / 와이파이 '+ld.wifi):'')+' / 접수번호 '+(ld.receiptNo||'미기입')+' / 상태 '+(ld.status||'')+(couponParts.length>0?(' / '+couponParts.join(', ')):''));
   });
   if(r.priceBefore) lines.push('할인 전 총 요금 : '+Number(r.priceBefore).toLocaleString()+'원');
   if(r.priceAfter) lines.push('할인 후 총 요금 : '+Number(r.priceAfter).toLocaleString()+'원');
@@ -3072,7 +3095,7 @@ async function openModal(idx){
     <div class="flex items-center gap-3 mb-4 p-3 bg-surface-muted rounded-lg border border-border-subtle">
       <div class="flex-1 min-w-0">
         <p class="font-semibold text-on-surface">${r.name} <span class="text-on-surface-variant font-normal text-[12px] ml-1">${r.phone}</span></p>
-        <p class="text-[12px] text-on-surface-variant truncate"><span class="font-semibold ${r.kind==='tv'?'text-tv-accent':'text-internet-accent'}">${r.label||''}</span> ${r.prod||''}</p>
+        <p class="text-[12px] text-on-surface-variant truncate"><span class="font-semibold ${r.kind==='tv'?'text-tv-accent':'text-internet-accent'}">${r.label||''}</span> ${r.prod||''}${r.addonPack?' · 부가팩 '+r.addonPack:''}</p>
       </div>
       <button onclick="closeModal();openDetail(${idx})" class="text-[11px] text-primary font-semibold bg-primary/10 hover:bg-primary/20 px-3 py-1.5 rounded transition-colors whitespace-nowrap">전체 상세 →</button>
     </div>
@@ -3137,6 +3160,7 @@ async function saveModal(){
     lineUpdate.prod = gl('line-prod');
     lineUpdate.contractPeriod = gl('line-contractperiod');
     lineUpdate.wifi = gl('line-wifi');
+    lineUpdate.addonPack = (/IPTV.*초이스/.test(lineUpdate.prod||'')) ? (gl('line-addonpack')||'') : '';
     lineUpdate.receiptNo = gl('line-receiptno');
     lineUpdate.contractNo = gl('line-contractno');
     lineUpdate.installCoupon = {
@@ -3254,7 +3278,7 @@ async function executeDeleteRecord(recordId){
 
 function exportExcel(){
   var data=curRecs.length?curRecs:allLines;
-  var h=['영업점코드','설치점코드','접수번호','가입계약번호','고객명','연락처','회선구분','상품명','약정','접수일','설치희망일','개통일','상태','설치비감액쿠폰','요금할인쿠폰(월)','현금사은품','S머니연락처','대납여부','아파트여부','원스톱(OSS)','기존통신사'];
+  var h=['영업점코드','설치점코드','접수번호','가입계약번호','고객명','연락처','회선구분','상품명','약정','접수일','설치희망일','개통일','상태','설치비감액쿠폰','요금할인쿠폰(월)','현금사은품','S머니연락처','대납여부','아파트여부','원스톱(OSS)','기존통신사','부가팩'];
   var rows=data.map(r=>[
     r.branchCode||'', r.installCode||'',
     r.receiptNo||'', r.contractNo||'', r.name, r.phone,
@@ -3264,7 +3288,8 @@ function exportExcel(){
     (r.rateCoupon&&r.rateCoupon.checked)?(r.rateCoupon.amt||''):'',
     r.gift||'', r.giftSmoneyPhone||'', r.giftDaenap?'대납':'',
     r.apt||'N',
-    r.onestop||'N', r.onestop==='Y'?(r.existingCarrier||''):''
+    r.onestop||'N', r.onestop==='Y'?(r.existingCarrier||''):'',
+    r.addonPack||''
   ]);
   var csv=[h].concat(rows).map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
   var blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});
